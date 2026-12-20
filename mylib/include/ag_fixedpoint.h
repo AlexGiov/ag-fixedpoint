@@ -59,7 +59,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "ag_fixedpoint_cfg.h"
+#include "ag_fixedpoint_config.h"
 
 #if AG_FIXEDPOINT_ENABLE_FLOAT
 #include <float.h>
