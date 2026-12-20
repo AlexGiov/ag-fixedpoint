@@ -121,16 +121,16 @@ export GCOV_EXECUTABLE=/usr/bin/gcov
 
 ## 📁 Directory Structure
 
-The template is organized into two main parts: the **`ag_fixedpoint/` library** (self-contained, deliverable) and the **development infrastructure** (testing & tooling) around it.
+The template is organized into two main parts: the **`mylib/` library** (self-contained, deliverable) and the **development infrastructure** (testing & tooling) around it.
 
-### Core Library: `ag_fixedpoint/` (Installable, exportable)
+### Core Library: `mylib/` (Installable, exportable)
 
-Everything the library needs lives under a single root, `ag_fixedpoint/`, on purpose: this is the folder that gets exported to other repositories once the library
-is stable (see [Exporting `ag_fixedpoint/` with git subtree](#-exporting-ag_fixedpoint-with-git-subtree) below). It has its own `CMakeLists.txt` and configures/builds standalone.
+Everything the library needs lives under a single root, `mylib/`, on purpose: this is the folder that gets exported to other repositories once the library
+is stable (see [Sharing the library](#-sharing-the-library-tags-and-the-optional-lib-export-branch) below). It has its own `CMakeLists.txt` and configures/builds standalone.
 
 ```
 unit_test_template/
-└── ag_fixedpoint/
+└── mylib/
     ├── CMakeLists.txt          # Self-contained: project(), target, install rules
     ├── include/                # Public API headers
     │   └── ag_fixedpoint.h             # Public interface
@@ -142,13 +142,13 @@ unit_test_template/
 ```
 
 **Why this structure?**
-- `ag_fixedpoint/` - Single root folder so the library can be split into its own branch/repo as-is
-- `ag_fixedpoint/include/` - Public headers directly under `ag_fixedpoint/`, no extra namespace subfolder
-- `ag_fixedpoint/src/` - Contains implementation; installable for embedded integration
-- `ag_fixedpoint/src/private/` - Internal implementation details (excluded from install)
-- `ag_fixedpoint/config/` - Template for application-specific configuration
+- `mylib/` - Single root folder so the library can be split into its own branch/repo as-is
+- `mylib/include/` - Public headers directly under `mylib/`, no extra namespace subfolder
+- `mylib/src/` - Contains implementation; installable for embedded integration
+- `mylib/src/private/` - Internal implementation details (excluded from install)
+- `mylib/config/` - Template for application-specific configuration
 
-### Development Infrastructure (Non-installable, stays outside `ag_fixedpoint/`)
+### Development Infrastructure (Non-installable, stays outside `mylib/`)
 
 Tools and tests for library development:
 
@@ -163,9 +163,11 @@ unit_test_template/
 │   ├── fixtures/           # Test fixtures
 │   └── data/               # Test data files
 ├── external/               # External dependencies
-│   └── cmocka/             # CMocka test framework (embedded)
+│   └── cmocka/             # CMocka test framework (vendored release, see VERSION)
 │       ├── include/
-│       └── src/
+│       ├── src/
+│       ├── LICENSE
+│       └── VERSION         # Imported tag + commit (written by update-cmocka.cmake)
 ├── cmake/                  # Build system configuration
 │   └── README.md
 ├── build/                  # Build artifacts (gitignored)
@@ -178,33 +180,29 @@ unit_test_template/
 ├── coverage.cmake          # Cross-platform coverage report generator
 ├── release.cmake           # Cross-platform version management
 ├── rename-library.cmake    # Library renaming utility (cross-platform)
+├── sync-lib-export.cmake   # Creates/aligns the optional lib-export branch (in derived libraries, see GIT_WORKFLOW.md)
+├── update-cmocka.cmake     # Imports a tagged CMocka release into external/cmocka/
 └── CMakeLists.txt          # Thin orchestrator (add_subdirectory(ag_fixedpoint), tests)
 ```
 
 **Development vs Production:**
 
-- Test infrastructure stays in this repository, outside `ag_fixedpoint/`
-- `cfg/` contains the actual config used for testing (NOT installed, NOT part of `ag_fixedpoint/`)
-- `ag_fixedpoint/config/` contains templates for applications to copy and customize
-- Only `ag_fixedpoint/include/`, `ag_fixedpoint/src/`, and `ag_fixedpoint/config/` templates are installed
+- Test infrastructure stays in this repository, outside `mylib/`
+- `cfg/` contains the actual config used for testing (NOT installed, NOT part of `mylib/`)
+- `mylib/config/` contains templates for applications to copy and customize
+- Only `mylib/include/`, `mylib/src/`, and `mylib/config/` templates are installed
 - Application gets clean library without test dependencies
 
-## 🌿 Lib-export branch
+## 🌿 Sharing the library: tags and the optional `lib-export` branch
 
-This template has a branch used to share the library with consumer application. This branch was create with the following commands. Please see [GIT_WORKFLOW.md](GIT_WORKFLOW.md) doc to further information how to use the library in the application and how to syncronize work with the library repository.
+The template has only `main` (**do not select "Include all branches"** when creating a repository from it: GitHub gives copied branches unrelated histories). The library can be shared with consumer applications in two ways, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md) for the commands:
 
-```bash
-# In this repository: create a branch containing only ag_fixedpoint/ (rewritten history)
-git subtree split --prefix=ag_fixedpoint -b lib-export
-git push origin lib-export
+- **Mature library, consumer with CMake (recommended)**: use a release tag (created by `release.cmake`) with `FetchContent` (`GIT_TAG vX.Y.Z`, `SOURCE_SUBDIR ag_fixedpoint`, CMake >= 3.18) or a `git subtree` of a tag + `add_subdirectory(<prefix>/ag_fixedpoint)`.
+- **Young library, or consumer without CMake**: an optional `lib-export` branch, created **in your library** (not in the template) with `cmake -DPUSH=ON -P sync-lib-export.cmake`. It contains only the history of `mylib/`, so the consumer can pull updates and push its own fixes back with `git subtree`.
 
-```
+Because `mylib/CMakeLists.txt` is self-sufficient, the consuming app can `add_subdirectory(...)` it or configure/build it standalone. Point `AG_FIXEDPOINT_CONFIG_DIR` at the app's own `cfg/` **before** adding it, to supply the real `ag_fixedpoint_config.h` (see `mylib/CMakeLists.txt` comments).
 
-Because `ag_fixedpoint/CMakeLists.txt` is self-sufficient, the consuming app can either `add_subdirectory(external/ag_fixedpoint)` or configure/build it standalone. Point `MYLIB_CONFIG_DIR` at the app's own `cfg/` **before** `add_subdirectory(ag_fixedpoint)` to supply the real `ag_fixedpoint_config.h` (see `ag_fixedpoint/CMakeLists.txt` comments).
-
-This mirrors what `git submodule add <repo-url> external/ag_fixedpoint` would look like once the library moves to its own repository - subtree is the lower-friction stepping stone: consumers don't need to learn submodule workflows, and history is squashed into a single commit per pull.
-
-If `lib-export` ever receives hotfixes directly (bypassing `main`), see [GIT_WORKFLOW.md](GIT_WORKFLOW.md) for the bidirectional sync workflow.
+If your library has a `lib-export` that receives hotfixes directly (bypassing `main`), see the bidirectional sync workflow in [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 
 ## 🛠️ Renaming the Template Library
 
@@ -224,14 +222,14 @@ cmake -DNEW_NAME=sensor_driver -P rename-library.cmake
 cmake -DCLEAN=ON -DRUN_TESTS=ON -P build.cmake
 
 # 4. Implement your library code
-#    - Edit ag_fixedpoint/src/sensor_driver.c
-#    - Edit ag_fixedpoint/include/sensor_driver.h
+#    - Edit mylib/src/sensor_driver.c
+#    - Edit mylib/include/sensor_driver.h
 #    - Write tests in test/unit/test_sensor_driver.c
 ```
 
 **What the script does (simplified):**
-1. ✅ Changes `project(ag_fixedpoint)` → `project(sensor_driver)` in `CMakeLists.txt` and `ag_fixedpoint/CMakeLists.txt`
-2. ✅ Renames `ag_fixedpoint/include/ag_fixedpoint.h` → `ag_fixedpoint/include/sensor_driver.h`
+1. ✅ Changes `project(ag_fixedpoint)` → `project(sensor_driver)` in `CMakeLists.txt` and `mylib/CMakeLists.txt`
+2. ✅ Renames `mylib/include/ag_fixedpoint.h` → `mylib/include/sensor_driver.h`
 3. ✅ Renames source files: `ag_fixedpoint.*` → `sensor_driver.*`
 4. ✅ Updates `#include` statements in C files
 5. ✅ Updates README.md references
@@ -256,7 +254,7 @@ If you prefer to do it manually:
 ### 1. Update CMakeLists.txt (both files)
 
 ```cmake
-# Change this line in CMakeLists.txt AND ag_fixedpoint/CMakeLists.txt:
+# Change this line in CMakeLists.txt AND mylib/CMakeLists.txt:
 project(ag_fixedpoint VERSION 1.0.0 LANGUAGES C)  
 # to:
 project(your_library_name VERSION 1.0.0 LANGUAGES C)
@@ -267,18 +265,18 @@ project(your_library_name VERSION 1.0.0 LANGUAGES C)
 ### 2. Rename Directories and Files
 
 ```powershell
-# Rename the header (directly under ag_fixedpoint/include/, no namespace subfolder)
-mv ag_fixedpoint/include/ag_fixedpoint.h ag_fixedpoint/include/your_library_name.h
+# Rename the header (directly under mylib/include/, no namespace subfolder)
+mv mylib/include/ag_fixedpoint.h mylib/include/your_library_name.h
 
 # Rename source files (if single-module library)
-mv ag_fixedpoint/src/ag_fixedpoint.c ag_fixedpoint/src/your_library_name.c
+mv mylib/src/ag_fixedpoint.c mylib/src/your_library_name.c
 mv test/unit/test_ag_fixedpoint.c test/unit/test_your_library_name.c
 ```
 
 ### 3. Update #include Statements
 
 ```c
-// In ag_fixedpoint/src/your_library_name.c
+// In mylib/src/your_library_name.c
 #include "your_library_name.h"
 
 // In test/unit/test_your_library_name.c
@@ -304,19 +302,19 @@ This template follows **CMake best practices** for relocatable packages:
 ### File Naming Convention
 
 For **single-module libraries** (most common):
-- Use: `ag_fixedpoint/src/${PROJECT_NAME}.c` and `ag_fixedpoint/include/${PROJECT_NAME}.h`
-- Example: `sensor_driver` → `ag_fixedpoint/src/sensor_driver.c`, `ag_fixedpoint/include/sensor_driver.h`
+- Use: `mylib/src/${PROJECT_NAME}.c` and `mylib/include/${PROJECT_NAME}.h`
+- Example: `sensor_driver` → `mylib/src/sensor_driver.c`, `mylib/include/sensor_driver.h`
 
 For **multi-module libraries**:
 - Use descriptive module names
-- Example: `uart_driver` → `ag_fixedpoint/src/uart_tx.c`, `ag_fixedpoint/src/uart_rx.c`, `ag_fixedpoint/src/uart_config.c`
+- Example: `uart_driver` → `mylib/src/uart_tx.c`, `mylib/src/uart_rx.c`, `mylib/src/uart_config.c`
 
 ### How It Works Under the Hood
 
 The template leverages CMake variables for maximum flexibility:
 
 ```cmake
-# In ag_fixedpoint/CMakeLists.txt - Single source of truth:
+# In mylib/CMakeLists.txt - Single source of truth:
 project(ag_fixedpoint VERSION 1.0.0 LANGUAGES C)
 
 # Auto-derived variable:
@@ -349,19 +347,19 @@ git clone <repo-url> my-library-tests
 cd my-library-tests
 
 # Update library name
-# Edit CMakeLists.txt AND ag_fixedpoint/CMakeLists.txt: project(ag_fixedpoint) -> project(your_lib_name)
+# Edit CMakeLists.txt AND mylib/CMakeLists.txt: project(ag_fixedpoint) -> project(your_lib_name)
 ```
 
 ### 2. Add Your Library Sources
 
 ```bash
 # Add headers
-ag_fixedpoint/include/your_module.h
+mylib/include/your_module.h
 
 # Add implementation
-ag_fixedpoint/src/your_module.c
+mylib/src/your_module.c
 
-# Update ag_fixedpoint/CMakeLists.txt MYLIB_SOURCES variable
+# Update mylib/CMakeLists.txt AG_FIXEDPOINT_SOURCES variable
 ```
 
 ### 3. Write Tests
@@ -460,11 +458,11 @@ cmake --install build
 install/
 ├── include/                # Public headers (flat, not namespaced)
 │   └── ag_fixedpoint.h
-├── src/ag_fixedpoint/              # Source files (if INSTALL_SOURCES=ON)
+├── src/mylib/              # Source files (if INSTALL_SOURCES=ON)
 │   └── ag_fixedpoint.c
-├── config/ag_fixedpoint/           # Configuration template
+├── config/mylib/           # Configuration template
 │   └── ag_fixedpoint_config.h.template
-└── lib/cmake/ag_fixedpoint/        # CMake package config
+└── lib/cmake/mylib/        # CMake package config
     ├── ag_fixedpointTargets.cmake
     └── ag_fixedpointConfig.cmake
 ```
@@ -474,18 +472,18 @@ install/
 1. **Copy template to your application:**
 
 ```bash
-cp install/config/ag_fixedpoint/ag_fixedpoint_config.h.template myapp/cfg/ag_fixedpoint_config.h
+cp install/config/mylib/ag_fixedpoint_config.h.template myapp/cfg/ag_fixedpoint_config.h
 ```
 
 2. **Customize configuration:**
 
 ```c
 // myapp/cfg/ag_fixedpoint_config.h
-#ifndef MYLIB_CONFIG_H
-#define MYLIB_CONFIG_H
+#ifndef AG_FIXEDPOINT_CONFIG_H
+#define AG_FIXEDPOINT_CONFIG_H
 
-#define MYLIB_DIV_BY_ZERO_RETURN -1  // Return error code
-#define MYLIB_ENABLE_ASSERTIONS      // Enable debug checks
+#define AG_FIXEDPOINT_DIV_BY_ZERO_RETURN -1  // Return error code
+#define AG_FIXEDPOINT_ENABLE_ASSERTIONS      // Enable debug checks
 
 #endif
 ```
@@ -514,17 +512,17 @@ target_link_libraries(myapp PRIVATE ag_fixedpoint::ag_fixedpoint)
 
 ```cmake
 add_library(ag_fixedpoint
-    ${VENDOR_DIR}/ag_fixedpoint/src/ag_fixedpoint.c
+    ${VENDOR_DIR}/mylib/src/ag_fixedpoint.c
 )
 
 target_include_directories(ag_fixedpoint PUBLIC
-    ${VENDOR_DIR}/ag_fixedpoint/include
+    ${VENDOR_DIR}/mylib/include
     ${CMAKE_SOURCE_DIR}/cfg  # Your config
 )
 ```
 
 Both options resolve `#include "ag_fixedpoint.h"` the same way: the installed `PUBLIC_HEADER` is
-placed flat in `include/` (not namespaced under `include/ag_fixedpoint/`), matching the layout used
+placed flat in `include/` (not namespaced under `include/mylib/`), matching the layout used
 when the library is embedded/subtree'd directly.
 
 ### Versioning and Releases
@@ -593,8 +591,8 @@ This template follows professional C library organization, validated against the
 [Pitchfork Layout (PFL)](https://github.com/vector-of-bool/pitchfork) conventions for C/C++
 projects (see `README_LIBRARY_STRUCTURE.md` for the full rationale and sources):
 
-- **Flat public headers** - `ag_fixedpoint/include/` holds headers directly, no extra namespace subfolder in the source tree; the installed header is also kept flat (`include/ag_fixedpoint.h`), so `#include "ag_fixedpoint.h"` is identical whether the library is embedded/subtree'd or installed via `find_package`
-- **Separate public/private** - Only `ag_fixedpoint/include/` is public API
+- **Flat public headers** - `mylib/include/` holds headers directly, no extra namespace subfolder in the source tree; the installed header is also kept flat (`include/ag_fixedpoint.h`), so `#include "ag_fixedpoint.h"` is identical whether the library is embedded/subtree'd or installed via `find_package`
+- **Separate public/private** - Only `mylib/include/` is public API
 - **Template config** - Library provides template, app provides actual config
 - **Optional configuration** - Library works with or without config file
 - **Source installation** - Enables embedded system integration
@@ -608,13 +606,13 @@ The template includes a simple `ag_fixedpoint` library as an example:
 ### Library Code
 
 ```c
-// ag_fixedpoint/include/ag_fixedpoint.h
+// mylib/include/ag_fixedpoint.h
 int add(int a, int b);
 int subtract(int a, int b);
 int multiply(int a, int b);
 int divide(int a, int b);
 
-// ag_fixedpoint/src/ag_fixedpoint.c
+// mylib/src/ag_fixedpoint.c
 int add(int a, int b) { return a + b; }
 int divide(int a, int b) {
     if (b == 0) return 0;  // Safety check
@@ -661,11 +659,15 @@ The template includes two debug configurations:
 
 ### Current Status
 
-The template includes a **minimal CMocka stub** for demonstration. For production use:
+The template vendors the full **CMocka 2.0.5** release in `external/cmocka/` (the exact imported
+tag and commit are recorded in `external/cmocka/VERSION`). To update it:
 
-1. Download full CMocka from https://cmocka.org/
-2. Extract to `external/cmocka/`
-3. Follow instructions in `external/cmocka/README.md`
+```bash
+cmake -DLIST=ON -P update-cmocka.cmake                  # available tags
+cmake "-DVERSION=cmocka-2.0.5" -P update-cmocka.cmake   # import a tag (PowerShell: keep the quotes)
+```
+
+See `external/cmocka/README.md` for details.
 
 ### CMocka Features
 
@@ -775,8 +777,8 @@ This template is provided as-is for use in your projects. Customize as needed.
 
 - [ ] Rename project in CMakeLists.txt
 - [ ] Update library name in all files
-- [ ] Add library source files to `ag_fixedpoint/src/`
-- [ ] Add public headers to `ag_fixedpoint/include/`
+- [ ] Add library source files to `mylib/src/`
+- [ ] Add public headers to `mylib/include/`
 - [ ] Write unit tests in `test/unit/`
 - [ ] Build and run tests: `cmake -DRUN_TESTS=ON -P build.cmake`
 - [ ] Check coverage: `cmake -DCOVERAGE=ON -DRUN_TESTS=ON -P build.cmake && cmake -DGENERATE_HTML=ON -P coverage.cmake`
