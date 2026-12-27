@@ -16,7 +16,12 @@ operations for embedded systems.
 | `Q4.11` | `int16_t` | -16 to 15.99951171875 |
 | `Q3.12` | `int16_t` | -8 to 7.999755859375 |
 | `Q3.28` | `int32_t` | -8 to 7.99999999627471 |
+| `Q8.23` | `int32_t` | -256 to 255.999999880791 |
+| `Q25.6` | `int32_t` | -33554432 to 33554431.984375 |
 | `UQ16.0`, `Q15.0`, `UQ8.0`, `Q7.0`, `UQ32.0`, `Q31.0` | Integer widths | Integer-only Q formats |
+
+In `Qm.n` the sign bit is not counted in `m`: `Q8.23` is 1 sign bit, 8 integer bits and 23
+fractional bits, 32 bits in total. `UQm.n` has no sign bit.
 
 Each format is represented by an aliased fixed-width C integer type, for example
 `ag_fixedpoint_uq12_4_t` or `ag_fixedpoint_q4_11_t`.

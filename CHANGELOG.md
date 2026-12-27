@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 32-bit signed types Q8.23 (e.g. angles in degrees) and Q25.6 (e.g. distances in meters)
+
+### Fixed
+- `ag_fixedpoint_config.h`, included by the public header, is now installed with it
+
 ### Planned
 - Arithmetic operations (add, subtract, multiply, divide)
 - Saturating arithmetic support

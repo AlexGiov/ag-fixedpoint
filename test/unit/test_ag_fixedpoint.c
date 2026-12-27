@@ -295,6 +295,66 @@ static void test_q3_28_float_conversion(void** state) {
 #endif
 
 /*============================================================================*/
+/* Q8.23 AND Q25.6 TESTS (32-BIT SIGNED)                                      */
+/*============================================================================*/
+
+/**
+ * @brief Test Q8.23 raw values, integer conversions and range limits
+ */
+static void test_q8_23_conversion(void** state) {
+	(void)state;
+
+	assert_int_equal(ag_fixedpoint_q8_23_from_int(1), 8388608);
+	assert_int_equal(ag_fixedpoint_q8_23_from_int(-256), INT32_MIN);
+	assert_int_equal(ag_fixedpoint_q8_23_to_int(INT32_MIN), -256);
+	assert_int_equal(ag_fixedpoint_q8_23_to_int(INT32_MAX), 255);
+
+	assert_int_equal(AG_FIXEDPOINT_Q8_23_CONST(-180, 0), ag_fixedpoint_q8_23_from_int(-180));
+	assert_int_equal(AG_FIXEDPOINT_Q8_23_CONST(-256, 0), INT32_MIN);
+	assert_int_equal(AG_FIXEDPOINT_Q8_23_CONST(45, 5000), 381681664);
+	assert_int_equal(AG_FIXEDPOINT_Q8_23_CONST(-45, 5000), -381681664);
+	assert_int_equal(ag_fixedpoint_q8_23_to_int(AG_FIXEDPOINT_Q8_23_CONST(-45, 5000)), -46);
+}
+
+/**
+ * @brief Test Q25.6 raw values, integer conversions and range limits
+ */
+static void test_q25_6_conversion(void** state) {
+	(void)state;
+
+	assert_int_equal(ag_fixedpoint_q25_6_from_int(1), 64);
+	assert_int_equal(ag_fixedpoint_q25_6_from_int(-33554432), INT32_MIN);
+	assert_int_equal(ag_fixedpoint_q25_6_to_int(INT32_MIN), -33554432);
+	assert_int_equal(ag_fixedpoint_q25_6_to_int(INT32_MAX), 33554431);
+
+	assert_int_equal(AG_FIXEDPOINT_Q25_6_CONST(33554431, 0), ag_fixedpoint_q25_6_from_int(33554431));
+	assert_int_equal(AG_FIXEDPOINT_Q25_6_CONST(-33554432, 0), INT32_MIN);
+	assert_int_equal(AG_FIXEDPOINT_Q25_6_CONST(120, 5000), 7712);
+	assert_int_equal(AG_FIXEDPOINT_Q25_6_CONST(-120, 5000), -7712);
+	assert_int_equal(ag_fixedpoint_q25_6_to_int(AG_FIXEDPOINT_Q25_6_CONST(-120, 5000)), -121);
+}
+
+#if AG_FIXEDPOINT_ENABLE_FLOAT
+/**
+ * @brief Test Q8.23 and Q25.6 floating-point conversions, rounded to nearest in both directions
+ */
+static void test_q8_23_q25_6_float_conversion(void** state) {
+	(void)state;
+
+	/* Exact in both formats, also with 32-bit float */
+	assert_int_equal(ag_fixedpoint_q8_23_from_float((ag_fixedpoint_float_t)-179.9375),
+					 AG_FIXEDPOINT_Q8_23_CONST(-179, 9375));
+	assert_true(ag_fixedpoint_q8_23_to_float(AG_FIXEDPOINT_Q8_23_CONST(-179, 9375)) == (ag_fixedpoint_float_t)-179.9375);
+	assert_int_equal(ag_fixedpoint_q25_6_from_float((ag_fixedpoint_float_t)-120.5), -7712);
+	assert_true(ag_fixedpoint_q25_6_to_float(-7712) == (ag_fixedpoint_float_t)-120.5);
+
+	/* 0.01 * 64 = 0.64 -> 1 */
+	assert_int_equal(ag_fixedpoint_q25_6_from_float((ag_fixedpoint_float_t)0.01), 1);
+	assert_int_equal(ag_fixedpoint_q25_6_from_float((ag_fixedpoint_float_t)-0.01), -1);
+}
+#endif
+
+/*============================================================================*/
 /* BOUNDARY AND EDGE CASE TESTS                                              */
 /*============================================================================*/
 
@@ -676,6 +736,13 @@ int main(void) {
 		cmocka_unit_test(test_q3_28_constants),
 #if AG_FIXEDPOINT_ENABLE_FLOAT
 		cmocka_unit_test(test_q3_28_float_conversion),
+#endif
+
+		/* Q8.23 and Q25.6 tests */
+		cmocka_unit_test(test_q8_23_conversion),
+		cmocka_unit_test(test_q25_6_conversion),
+#if AG_FIXEDPOINT_ENABLE_FLOAT
+		cmocka_unit_test(test_q8_23_q25_6_float_conversion),
 #endif
 
 		/* Q*.0 integer type tests */

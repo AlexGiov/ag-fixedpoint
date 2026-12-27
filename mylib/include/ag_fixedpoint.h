@@ -5,8 +5,13 @@
  * This library provides efficient fixed-point arithmetic operations optimized
  * for embedded systems and microcontrollers without Floating-Point Unit (FPU).
  *
- * The library implements Q notation fixed-point types with various integer
- * and fractional bit configurations, supporting both signed and unsigned formats.
+ * The library implements Q notation fixed-point types on 8, 16 and 32 bits. The type
+ * name states how the bits are split between integer and fractional part:
+ * - Qm.n:  signed, 1 sign bit + m integer bits + n fractional bits, range [-2^m, 2^m - 2^-n]
+ * - UQm.n: unsigned, m integer bits + n fractional bits, range [0, 2^m - 2^-n]
+ *
+ * The stored integer is the value multiplied by 2^n, so the resolution is 2^-n.
+ * The scaling is binary: decimal steps such as 0.01 or 10^-7 are rounded to the nearest 2^-n.
  *
  * @par Key Features:
  * - Zero runtime overhead for constant conversions (compile-time evaluation)
@@ -23,6 +28,9 @@
  * - Q4.11   - Signed 4-bit integer, 11-bit fractional (16-bit total)
  * - Q3.12   - Signed 3-bit integer, 12-bit fractional (16-bit total)
  * - Q3.28   - Signed 3-bit integer, 28-bit fractional (32-bit total)
+ * - Q8.23   - Signed 8-bit integer, 23-bit fractional (32-bit total)
+ * - Q25.6   - Signed 25-bit integer, 6-bit fractional (32-bit total)
+ * - UQ8.0, Q7.0, UQ16.0, Q15.0, UQ32.0, Q31.0 - Integers without fractional part
  *
  * @par Usage Example:
  * @code
@@ -293,6 +301,36 @@ typedef int16_t ag_fixedpoint_q3_12_t;
 typedef int32_t ag_fixedpoint_q3_28_t;
 
 /**
+ * @typedef ag_fixedpoint_q8_23_t
+ * @brief Signed fixed-point type with 8 integer bits and 23 fractional bits
+ *
+ * - Format: Q8.23
+ * - Storage: 32-bit signed integer (two's complement)
+ * - Range: [-256, 255.99999988079071044921875]
+ * - Resolution: 0.00000011920928955078125 (1/8388608)
+ *
+ * @par Typical Applications:
+ * - Angles in degrees, range [-180, +180]
+ * - Geographic latitude and longitude (one step is about 1.3 cm on the Earth's surface)
+ */
+typedef int32_t ag_fixedpoint_q8_23_t;
+
+/**
+ * @typedef ag_fixedpoint_q25_6_t
+ * @brief Signed fixed-point type with 25 integer bits and 6 fractional bits
+ *
+ * - Format: Q25.6
+ * - Storage: 32-bit signed integer (two's complement)
+ * - Range: [-33554432, 33554431.984375]
+ * - Resolution: 0.015625 (1/64)
+ *
+ * @par Typical Applications:
+ * - Distances and altitudes in meters (one step is about 1.6 cm, range beyond any distance on Earth)
+ * - Large range measurements with moderate precision
+ */
+typedef int32_t ag_fixedpoint_q25_6_t;
+
+/**
  * @typedef ag_fixedpoint_uq16_0_t
  * @brief Unsigned fixed-point type with 16 integer bits and 0 fractional bits
  *
@@ -515,6 +553,38 @@ typedef int32_t ag_fixedpoint_q31_0_t;
 	((ag_fixedpoint_q3_28_t)(((int_part) < 0)                                                                        \
 								 ? (((int_part) << 28) - (((int64_t)(frac_numerator) * 268435456LL + 5000) / 10000)) \
 								 : (((int_part) << 28) + (((int64_t)(frac_numerator) * 268435456LL + 5000) / 10000))))
+
+/**
+ * @def AG_FIXEDPOINT_Q8_23_CONST
+ * @brief Create a Q8.23 constant at compile time
+ *
+ * @param[in] int_part Integer part (-256 to 255)
+ * @param[in] frac_numerator Fractional numerator (0-9999), must be 0 when int_part is -256
+ *
+ * @return Q8.23 fixed-point constant
+ *
+ * @note The sign is taken from int_part: (-3, 2500) is -3.25. For values between -1 and 0
+ *       negate the constant: -AG_FIXEDPOINT_Q8_23_CONST(0, 2500) is -0.25.
+ */
+#define AG_FIXEDPOINT_Q8_23_CONST(int_part, frac_numerator) \
+	((ag_fixedpoint_q8_23_t)((int64_t)(int_part) * 8388608 + \
+							 ((int_part) < 0 ? -1 : 1) * (((int64_t)(frac_numerator) * 8388608 + 5000) / 10000)))
+
+/**
+ * @def AG_FIXEDPOINT_Q25_6_CONST
+ * @brief Create a Q25.6 constant at compile time
+ *
+ * @param[in] int_part Integer part (-33554432 to 33554431)
+ * @param[in] frac_numerator Fractional numerator (0-9999), must be 0 when int_part is -33554432
+ *
+ * @return Q25.6 fixed-point constant
+ *
+ * @note The sign is taken from int_part: (-3, 2500) is -3.25. For values between -1 and 0
+ *       negate the constant: -AG_FIXEDPOINT_Q25_6_CONST(0, 2500) is -0.25.
+ */
+#define AG_FIXEDPOINT_Q25_6_CONST(int_part, frac_numerator) \
+	((ag_fixedpoint_q25_6_t)((int64_t)(int_part) * 64 + \
+							 ((int_part) < 0 ? -1 : 1) * (((int64_t)(frac_numerator) * 64 + 5000) / 10000)))
 
 /**
  * @def AG_FIXEDPOINT_UQ16_0_CONST
@@ -858,6 +928,68 @@ static inline int32_t ag_fixedpoint_q3_28_to_int(ag_fixedpoint_q3_28_t value) { 
 /** @} */ /* end of AG_FIXEDPOINT_Q3_28 */
 
 /*============================================================================*/
+/* INTEGER CONVERSION FUNCTIONS - Q8.23                                      */
+/*============================================================================*/
+
+/**
+ * @defgroup AG_FIXEDPOINT_Q8_23 Q8.23 Conversion Functions
+ * @brief Conversion functions for Q8.23 format
+ * @{
+ */
+
+/**
+ * @brief Convert integer to Q8.23 fixed-point
+ *
+ * @param[in] value Integer value to convert (-256 to 255)
+ * @return Q8.23 fixed-point representation
+ * @warning Values outside [-256, 255] will overflow
+ */
+static inline ag_fixedpoint_q8_23_t ag_fixedpoint_q8_23_from_int(int32_t value) {
+	return (ag_fixedpoint_q8_23_t)((uint32_t)value << 23);
+}
+
+/**
+ * @brief Convert Q8.23 fixed-point to integer (round toward negative infinity)
+ *
+ * @param[in] value Q8.23 fixed-point value
+ * @return Largest integer not greater than value (e.g. 3.25 gives 3, -3.25 gives -4)
+ */
+static inline int32_t ag_fixedpoint_q8_23_to_int(ag_fixedpoint_q8_23_t value) { return (int32_t)(value >> 23); }
+
+/** @} */ /* end of AG_FIXEDPOINT_Q8_23 */
+
+/*============================================================================*/
+/* INTEGER CONVERSION FUNCTIONS - Q25.6                                      */
+/*============================================================================*/
+
+/**
+ * @defgroup AG_FIXEDPOINT_Q25_6 Q25.6 Conversion Functions
+ * @brief Conversion functions for Q25.6 format
+ * @{
+ */
+
+/**
+ * @brief Convert integer to Q25.6 fixed-point
+ *
+ * @param[in] value Integer value to convert (-33554432 to 33554431)
+ * @return Q25.6 fixed-point representation
+ * @warning Values outside [-33554432, 33554431] will overflow
+ */
+static inline ag_fixedpoint_q25_6_t ag_fixedpoint_q25_6_from_int(int32_t value) {
+	return (ag_fixedpoint_q25_6_t)((uint32_t)value << 6);
+}
+
+/**
+ * @brief Convert Q25.6 fixed-point to integer (round toward negative infinity)
+ *
+ * @param[in] value Q25.6 fixed-point value
+ * @return Largest integer not greater than value (e.g. 3.25 gives 3, -3.25 gives -4)
+ */
+static inline int32_t ag_fixedpoint_q25_6_to_int(ag_fixedpoint_q25_6_t value) { return (int32_t)(value >> 6); }
+
+/** @} */ /* end of AG_FIXEDPOINT_Q25_6 */
+
+/*============================================================================*/
 /* INTEGER CONVERSION FUNCTIONS - UQ16.0                                     */
 /*============================================================================*/
 
@@ -1088,8 +1220,9 @@ static inline int32_t ag_fixedpoint_q31_0_to_int(ag_fixedpoint_q31_0_t value) { 
  *
  * @warning When using AG_FIXEDPOINT_FLOAT_TYPE=32 (float32_t) with Q3.28,
  *          precision loss will occur since float32 has only 23 mantissa bits
- *          but Q3.28 has 28 fractional bits. Use 64-bit for Q3.28 if full
- *          precision is required.
+ *          but Q3.28 has 28 fractional bits. The same applies to the other 32-bit
+ *          formats (Q8.23, Q25.6), whose values have up to 31 significant bits.
+ *          Use 64-bit for them if full precision is required.
  *
  * @{
  */
@@ -1121,6 +1254,14 @@ ag_fixedpoint_q3_12_t ag_fixedpoint_q3_12_from_float(ag_fixedpoint_float_t value
 /* Q3.28 <-> float */
 ag_fixedpoint_float_t ag_fixedpoint_q3_28_to_float(ag_fixedpoint_q3_28_t value);
 ag_fixedpoint_q3_28_t ag_fixedpoint_q3_28_from_float(ag_fixedpoint_float_t value);
+
+/* Q8.23 <-> float */
+ag_fixedpoint_float_t ag_fixedpoint_q8_23_to_float(ag_fixedpoint_q8_23_t value);
+ag_fixedpoint_q8_23_t ag_fixedpoint_q8_23_from_float(ag_fixedpoint_float_t value);
+
+/* Q25.6 <-> float */
+ag_fixedpoint_float_t ag_fixedpoint_q25_6_to_float(ag_fixedpoint_q25_6_t value);
+ag_fixedpoint_q25_6_t ag_fixedpoint_q25_6_from_float(ag_fixedpoint_float_t value);
 
 /* UQ16.0 <-> float */
 ag_fixedpoint_float_t ag_fixedpoint_uq16_0_to_float(ag_fixedpoint_uq16_0_t value);

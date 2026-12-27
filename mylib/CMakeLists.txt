@@ -95,6 +95,12 @@ install(TARGETS ${PROJECT_NAME}
     PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
+# The public header includes it. OPTIONAL: the default config/ folder only has the template
+install(FILES "${${PROJECT_NAME_UPPER}_CONFIG_DIR}/${PROJECT_NAME}_config.h"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    OPTIONAL
+)
+
 if(INSTALL_SOURCES)
     install(DIRECTORY src/
         DESTINATION src/${PROJECT_NAME}

@@ -97,7 +97,7 @@
  *       - Uses less memory
  *
  * - 64: Use 64-bit IEEE-754 binary64 (float64_t)
- *       - Required for full precision with 32-bit fixed-point (Q3.28)
+ *       - Required for full precision with 32-bit fixed-point (Q3.28, Q8.23, Q25.6)
  *       - Higher precision in intermediate calculations
  *       - Required on systems where float is not 32-bit
  *
@@ -112,7 +112,8 @@
  *
  * @warning Choosing 32-bit for Q3.28 conversions will result in precision
  *          loss, as float32 has only 23 mantissa bits but Q3.28 has 28
- *          fractional bits. Use 64-bit for Q3.28 if precision is critical.
+ *          fractional bits. The same applies to Q8.23 and Q25.6, whose values
+ *          have up to 31 significant bits. Use 64-bit if precision is critical.
  */
 #ifndef AG_FIXEDPOINT_FLOAT_TYPE
 #define AG_FIXEDPOINT_FLOAT_TYPE 32
