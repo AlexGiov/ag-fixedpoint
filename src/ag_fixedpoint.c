@@ -37,6 +37,8 @@
  * - Q4.11: 2^11 = 2048
  * - Q3.12: 2^12 = 4096
  * - Q3.28: 2^28 = 268435456
+ * - Q8.23: 2^23 = 8388608
+ * - Q25.6: 2^6 = 64
  */
 
 /*----------------------------------------------------------------------------*/
@@ -240,6 +242,66 @@ ag_fixedpoint_float_t ag_fixedpoint_q3_28_to_float(ag_fixedpoint_q3_28_t value) 
  */
 ag_fixedpoint_q3_28_t ag_fixedpoint_q3_28_from_float(ag_fixedpoint_float_t value) {
 	return (ag_fixedpoint_q3_28_t)(value * 268435456.0 + (value >= 0.0 ? 0.5 : -0.5));
+}
+
+/*============================================================================*/
+/* Q8.23 <-> float conversions                                               */
+/*============================================================================*/
+
+/**
+ * @brief Convert Q8.23 fixed-point to floating-point
+ *
+ * @param[in] value Q8.23 fixed-point value
+ *
+ * @return Floating-point representation
+ *
+ * @warning With AG_FIXEDPOINT_FLOAT_TYPE=32 the result is rounded to 24 significant bits.
+ */
+ag_fixedpoint_float_t ag_fixedpoint_q8_23_to_float(ag_fixedpoint_q8_23_t value) {
+	return (ag_fixedpoint_float_t)value / 8388608.0;
+}
+
+/**
+ * @brief Convert floating-point to Q8.23 fixed-point
+ *
+ * @param[in] value Floating-point value to convert, must be in the Q8.23 range
+ *
+ * @return Q8.23 fixed-point representation, rounded to nearest
+ *
+ * @warning With AG_FIXEDPOINT_FLOAT_TYPE=32 the input has only 24 significant bits.
+ */
+ag_fixedpoint_q8_23_t ag_fixedpoint_q8_23_from_float(ag_fixedpoint_float_t value) {
+	return (ag_fixedpoint_q8_23_t)(value * 8388608.0 + (value >= 0.0 ? 0.5 : -0.5));
+}
+
+/*============================================================================*/
+/* Q25.6 <-> float conversions                                               */
+/*============================================================================*/
+
+/**
+ * @brief Convert Q25.6 fixed-point to floating-point
+ *
+ * @param[in] value Q25.6 fixed-point value
+ *
+ * @return Floating-point representation
+ *
+ * @warning With AG_FIXEDPOINT_FLOAT_TYPE=32 the result is rounded to 24 significant bits.
+ */
+ag_fixedpoint_float_t ag_fixedpoint_q25_6_to_float(ag_fixedpoint_q25_6_t value) {
+	return (ag_fixedpoint_float_t)value / 64.0;
+}
+
+/**
+ * @brief Convert floating-point to Q25.6 fixed-point
+ *
+ * @param[in] value Floating-point value to convert, must be in the Q25.6 range
+ *
+ * @return Q25.6 fixed-point representation, rounded to nearest
+ *
+ * @warning With AG_FIXEDPOINT_FLOAT_TYPE=32 the input has only 24 significant bits.
+ */
+ag_fixedpoint_q25_6_t ag_fixedpoint_q25_6_from_float(ag_fixedpoint_float_t value) {
+	return (ag_fixedpoint_q25_6_t)(value * 64.0 + (value >= 0.0 ? 0.5 : -0.5));
 }
 
 /*============================================================================*/
