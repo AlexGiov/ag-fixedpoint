@@ -63,6 +63,29 @@ if(ENABLE_COVERAGE)
     target_link_options(test_${TEST_MODULE_NAME} PRIVATE --coverage)
 endif()
 
+# Arithmetic operations (ag_fixedpoint_math.h): a separate executable, so that
+# its long randomised tests can be run on their own
+add_executable(test_${TEST_MODULE_NAME}_math
+    unit/test_${TEST_MODULE_NAME}_math.c
+)
+
+target_link_libraries(test_${TEST_MODULE_NAME}_math
+    PRIVATE
+        ${LIB_NAME}
+        cmocka
+)
+
+# The reference values come from the C math library (a separate library on Linux)
+find_library(MATH_LIBRARY m)
+if(MATH_LIBRARY)
+    target_link_libraries(test_${TEST_MODULE_NAME}_math PRIVATE ${MATH_LIBRARY})
+endif()
+
+if(ENABLE_COVERAGE)
+    target_compile_options(test_${TEST_MODULE_NAME}_math PRIVATE --coverage)
+    target_link_options(test_${TEST_MODULE_NAME}_math PRIVATE --coverage)
+endif()
+
 # ==============================================================================
 # CTest integration
 # ==============================================================================
@@ -74,8 +97,14 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
 
+add_test(
+    NAME test_${TEST_MODULE_NAME}_math
+    COMMAND test_${TEST_MODULE_NAME}_math
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+)
+
 # Test properties
-set_tests_properties(test_${TEST_MODULE_NAME} PROPERTIES
+set_tests_properties(test_${TEST_MODULE_NAME} test_${TEST_MODULE_NAME}_math PROPERTIES
     TIMEOUT 30
     LABELS "unit;${TEST_MODULE_NAME}"
 )
@@ -87,7 +116,7 @@ set_tests_properties(test_${TEST_MODULE_NAME} PROPERTIES
 # Custom target: run all tests with verbose output
 add_custom_target(check
     COMMAND ${CMAKE_CTEST_COMMAND} --verbose --output-on-failure
-    DEPENDS test_${TEST_MODULE_NAME}
+    DEPENDS test_${TEST_MODULE_NAME} test_${TEST_MODULE_NAME}_math
     COMMENT "Running all unit tests..."
 )
 

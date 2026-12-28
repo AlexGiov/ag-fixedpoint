@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - 32-bit signed types Q8.23 (e.g. angles in degrees) and Q25.6 (e.g. distances in meters)
+- Arithmetic operations on plain integers in `ag_fixedpoint_math.h`, included by `ag_fixedpoint.h`:
+  - 32 x 32 -> 64 bit products, plain and scaled by a number of fractional bits, with rounding
+    to nearest or down
+  - Integer square root of 32-bit and 64-bit values
+  - Ratio of two 64-bit values as a UQ0.32 fraction
+  - Sine and cosine (Q1.30) and arctangent of a vector, with angles as fractions of a turn
+  - Saturation to `int32_t`, absolute value, count of leading zeros
+- Configuration option `AG_FIXEDPOINT_ENABLE_SPLIT_MUL` for cores without a long multiply
+  instruction (for example Cortex-M0)
 
 ### Fixed
 - `ag_fixedpoint_config.h`, included by the public header, is now installed with it

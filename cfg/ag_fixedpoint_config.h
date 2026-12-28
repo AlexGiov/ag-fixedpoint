@@ -119,6 +119,24 @@
 #define AG_FIXEDPOINT_FLOAT_TYPE 32
 #endif
 
+/**
+ * @def AG_FIXEDPOINT_ENABLE_SPLIT_MUL
+ * @brief Build 32 x 32 -> 64 bit products from 16-bit partial products
+ *
+ * When set to 1, ag_fixedpoint_mul_s32() and ag_fixedpoint_mul_u32() use four
+ * 32-bit multiplications instead of the 64-bit product of the compiler.
+ *
+ * Enable it on cores without a long multiply instruction (for example
+ * Cortex-M0/M0+, RISC-V without the M extension), where the compiler calls a
+ * generic 64 x 64 bit helper. Leave it at 0 on cores that have one (for
+ * example Cortex-M3/M4/M7), where the 64-bit product is a single instruction.
+ *
+ * @note Default: 0 (disabled). The results are identical in both cases.
+ */
+#ifndef AG_FIXEDPOINT_ENABLE_SPLIT_MUL
+#define AG_FIXEDPOINT_ENABLE_SPLIT_MUL 0
+#endif
+
 /** @} */ /* end of AG_FIXEDPOINT_CONFIG */
 
 #endif /* AG_FIXEDPOINT_CFG_H */
