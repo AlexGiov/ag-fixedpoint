@@ -1297,4 +1297,7 @@ ag_fixedpoint_q31_0_t ag_fixedpoint_q31_0_from_float(ag_fixedpoint_float_t value
 }
 #endif
 
+/* Arithmetic operations: multiplication, square root, ratio, trigonometry */
+#include "ag_fixedpoint_math.h"
+
 #endif /* AG_FIXEDPOINT_H */

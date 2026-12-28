@@ -49,10 +49,12 @@ set(WARNING_FLAGS
 
 set(${PROJECT_NAME_UPPER}_SOURCES
     src/ag_fixedpoint.c
+    src/ag_fixedpoint_math.c
 )
 
 set(${PROJECT_NAME_UPPER}_HEADERS
     include/ag_fixedpoint.h
+    include/ag_fixedpoint_math.h
 )
 
 add_library(${PROJECT_NAME} ${${PROJECT_NAME_UPPER}_SOURCES} ${${PROJECT_NAME_UPPER}_HEADERS})
