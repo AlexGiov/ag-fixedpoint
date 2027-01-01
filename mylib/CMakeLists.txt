@@ -17,7 +17,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(ag_fixedpoint
-    VERSION 1.0.5
+    VERSION 1.1.0
     DESCRIPTION "Example library with unit testing template"
     LANGUAGES C
 )
